@@ -1,4 +1,4 @@
-name: Planorama candidate examples
+name: Planorama released Action examples
 on:
   push:
     branches: [verify/planorama-2298]
@@ -16,7 +16,7 @@ jobs:
           repository: ritz-p/planorama
           ref: 74f63685e12f74b6c1b1ea20870f2499d561b40e
           persist-credentials: false
-      - uses: ritz-p/planorama@74f63685e12f74b6c1b1ea20870f2499d561b40e
+      - uses: ritz-p/planorama@action-v1.1.0
         with:
           plan: examples/plan.json
 
@@ -33,14 +33,14 @@ jobs:
           cp examples/plan.json plan.json
           echo '{"version":4,"resources":[]}' > previous.tfstate
           echo '{"version":4,"resources":[{"type":"terraform_data","name":"private_marker","mode":"managed","instances":[{"attributes":{"value":"PRIVATE"}}]}]}' > current.tfstate
-      - uses: ritz-p/planorama@74f63685e12f74b6c1b1ea20870f2499d561b40e
+      - uses: ritz-p/planorama@action-v1.1.0
         with:
           plan: plan.json
           binary-version: bundled
           format: html
           anonymize: 'true'
-          artifact-name: planorama-review
-      - uses: ritz-p/planorama@74f63685e12f74b6c1b1ea20870f2499d561b40e
+          artifact-name: listing-plan
+      - uses: ritz-p/planorama@action-v1.1.0
         with:
           state: current.tfstate
           before-state: previous.tfstate
@@ -48,3 +48,60 @@ jobs:
           comparison-html: 'true'
           format: mermaid
           artifact-name: state-review
+
+  readme-plan:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          repository: ritz-p/planorama
+          ref: 74f63685e12f74b6c1b1ea20870f2499d561b40e
+          persist-credentials: false
+      - name: Prepare synthetic inputs
+        run: |
+          cp examples/plan.json plan.json
+      - uses: ritz-p/planorama@v1
+        id: diagram
+        with:
+          plan: plan.json
+          format: html
+          changed-only: 'true'
+          anonymize: 'true'
+          artifact-name: planorama-review
+
+  readme-bundled:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          repository: ritz-p/planorama
+          ref: 74f63685e12f74b6c1b1ea20870f2499d561b40e
+          persist-credentials: false
+      - name: Prepare synthetic inputs
+        run: |
+          cp examples/plan.json plan.json
+          echo '{"version":4,"resources":[]}' > previous.tfstate
+          echo '{"version":4,"resources":[{"type":"terraform_data","name":"private_marker","mode":"managed","instances":[{"attributes":{"value":"PRIVATE"}}]}]}' > current.tfstate
+          cp plan.json before.json
+      - uses: ritz-p/planorama@action-v1.1.0
+        with:
+          state: current.tfstate
+          before-state: previous.tfstate
+          binary-version: bundled
+          format: mermaid
+          anonymize: 'true'
+          artifact-name: readme-state
+      - uses: ritz-p/planorama@action-v1.1.0
+        id: review
+        with:
+          plan: plan.json
+          before-plan: before.json
+          fail-on: high
+          fail-scope: new
+          sarif: 'true'
+          binary-version: bundled
+          artifact-name: readme-risk
+      - name: Check local SARIF output
+        env:
+          SARIF: ${{ steps.review.outputs.sarif }}
+        run: node -e 'require("node:assert/strict").equal(JSON.parse(require("node:fs").readFileSync(process.env.SARIF)).version, "2.1.0")'
