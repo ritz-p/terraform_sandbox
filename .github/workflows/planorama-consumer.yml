@@ -1,0 +1,123 @@
+name: Verify Planorama from a consumer
+on:
+  push:
+    branches: [verify/planorama-2298]
+    paths: [.github/workflows/planorama-consumer.yml]
+
+permissions:
+  contents: read
+
+jobs:
+  plan:
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+      - name: Create a synthetic replacement in the caller workspace
+        run: |
+          mkdir -p synthetic
+          cat > synthetic/plan.json <<'JSON'
+          {
+            "format_version": "1.2",
+            "terraform_version": "1.9.0",
+            "planned_values": {"root_module": {"resources": [
+              {"address":"aws_instance.private_marker","type":"aws_instance"}
+            ]}},
+            "resource_changes": [
+              {"address":"aws_instance.private_marker","type":"aws_instance","change":{"actions":["delete","create"]}}
+            ]
+          }
+          JSON
+      - uses: ritz-p/planorama@feaa0f85c820e6c5a5b66b3981cad8d65216fcd2
+        id: review
+        with:
+          plan: synthetic/plan.json
+          sarif: 'true'
+          fail-on: high
+          artifact-name: plan-review
+      - name: Check diagram, risk report and SARIF locations
+        env:
+          DIAGRAM: ${{ steps.review.outputs.diagram }}
+          RISK: ${{ steps.review.outputs.risk-report }}
+          SARIF: ${{ steps.review.outputs.sarif }}
+        run: |
+          grep -qi '<!doctype html>' "$DIAGRAM"
+          grep -Fq 'Resource replacement | 1' "$RISK"
+          node <<'JS'
+          const assert = require('node:assert/strict');
+          const report = JSON.parse(require('node:fs').readFileSync(process.env.SARIF));
+          assert.equal(report.version, '2.1.0');
+          const finding = report.runs[0].results[0];
+          assert.equal(finding.ruleId, 'planorama/replacement');
+          assert.equal(finding.locations[0].physicalLocation.artifactLocation.uri, 'synthetic/plan.json');
+          JS
+          if grep -Fq private_marker "$DIAGRAM" "$RISK" "$SARIF"; then exit 1; fi
+      - uses: ritz-p/planorama@feaa0f85c820e6c5a5b66b3981cad8d65216fcd2
+        id: bundled
+        with:
+          plan: synthetic/plan.json
+          binary-version: bundled
+          format: svg
+          summary: 'false'
+          upload-artifact: 'false'
+      - name: Check the bundled CLI
+        env:
+          SVG: ${{ steps.bundled.outputs.diagram }}
+        run: grep -q '<svg' "$SVG"
+
+  state:
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - name: Create synthetic state snapshots
+        run: |
+          mkdir -p synthetic
+          echo '{"version":4,"resources":[{"type":"terraform_data","name":"private_marker","mode":"managed","instances":[{"attributes":{"value":"PRIVATE"}}]}]}' > synthetic/current.tfstate
+          echo '{"format_version":"1.0","values":{"root_module":{}}}' > synthetic/previous.json
+      - uses: ritz-p/planorama@feaa0f85c820e6c5a5b66b3981cad8d65216fcd2
+        id: compare
+        with:
+          state: synthetic/current.tfstate
+          before-state: synthetic/previous.json
+          comparison-html: 'true'
+          format: mermaid
+          artifact-name: state-review
+      - name: Check anonymized state outputs
+        env:
+          DIAGRAM: ${{ steps.compare.outputs.diagram }}
+          MARKDOWN: ${{ steps.compare.outputs.comparison }}
+          HTML: ${{ steps.compare.outputs.comparison-html }}
+        run: |
+          grep -Fq 'flowchart LR' "$DIAGRAM"
+          grep -Fq 'Resources added' "$MARKDOWN"
+          grep -qi '<!doctype html>' "$HTML"
+          if grep -Eq 'private_marker|PRIVATE' "$DIAGRAM" "$MARKDOWN" "$HTML"; then exit 1; fi
+
+  reject-unsupported:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - run: echo '{"version":4,"resources":[]}' > current.tfstate
+      - uses: ritz-p/planorama@feaa0f85c820e6c5a5b66b3981cad8d65216fcd2
+        id: unsupported
+        continue-on-error: true
+        with:
+          state: current.tfstate
+          format: mermaid
+          binary-version: bundled
+          upload-artifact: 'false'
+      - run: test "${{ steps.unsupported.outcome }}" = failure
+
+  diagram:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          repository: ritz-p/planorama
+          ref: 7120fa8782db0f5931bcdbaa73ac5ea7d3d4ec29
+          persist-credentials: false
+      - uses: ritz-p/planorama@action-v1.0.0
+        with:
+          plan: examples/plan.json
