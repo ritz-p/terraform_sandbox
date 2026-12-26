@@ -30,7 +30,7 @@ jobs:
             ]
           }
           JSON
-      - uses: ritz-p/planorama@54e6ba1f136938c52d880d85f11c0b1e019ba90f
+      - uses: ritz-p/planorama@a9e12c073e542b6fe1ced67f95a75331a51fc19a
         id: review
         with:
           plan: synthetic/plan.json
@@ -54,7 +54,32 @@ jobs:
           assert.equal(finding.locations[0].physicalLocation.artifactLocation.uri, 'synthetic/plan.json');
           JS
           if grep -Fq private_marker "$DIAGRAM" "$RISK" "$SARIF"; then exit 1; fi
-      - uses: ritz-p/planorama@54e6ba1f136938c52d880d85f11c0b1e019ba90f
+      - uses: ritz-p/planorama@a9e12c073e542b6fe1ced67f95a75331a51fc19a
+        id: binary
+        with:
+          plan: synthetic/plan.json
+          sarif: 'true'
+          fail-on: high
+          binary-version: bundled
+          artifact-name: bundled-review
+      - name: Check bundled diagram, risk report and SARIF locations
+        env:
+          DIAGRAM: ${{ steps.binary.outputs.diagram }}
+          RISK: ${{ steps.binary.outputs.risk-report }}
+          SARIF: ${{ steps.binary.outputs.sarif }}
+        run: |
+          grep -qi '<!doctype html>' "$DIAGRAM"
+          grep -Fq 'Resource replacement | 1' "$RISK"
+          node <<'JS'
+          const assert = require('node:assert/strict');
+          const report = JSON.parse(require('node:fs').readFileSync(process.env.SARIF));
+          assert.equal(report.version, '2.1.0');
+          const finding = report.runs[0].results[0];
+          assert.equal(finding.ruleId, 'planorama/replacement');
+          assert.equal(finding.locations[0].physicalLocation.artifactLocation.uri, 'synthetic/plan.json');
+          JS
+          if grep -Fq private_marker "$DIAGRAM" "$RISK" "$SARIF"; then exit 1; fi
+      - uses: ritz-p/planorama@a9e12c073e542b6fe1ced67f95a75331a51fc19a
         id: bundled
         with:
           plan: synthetic/plan.json
@@ -66,6 +91,20 @@ jobs:
         env:
           SVG: ${{ steps.bundled.outputs.diagram }}
         run: grep -q '<svg' "$SVG"
+      - uses: ritz-p/planorama@a9e12c073e542b6fe1ced67f95a75331a51fc19a
+        id: mermaid
+        with:
+          plan: synthetic/plan.json
+          binary-version: bundled
+          format: mermaid
+          summary: 'false'
+          upload-artifact: 'false'
+      - name: Check bundled plan Mermaid
+        env:
+          DIAGRAM: ${{ steps.mermaid.outputs.diagram }}
+        run: |
+          grep -Fq 'flowchart LR' "$DIAGRAM"
+          if grep -Fq private_marker "$DIAGRAM"; then exit 1; fi
 
   state:
     runs-on: ubuntu-latest
@@ -76,9 +115,28 @@ jobs:
           mkdir -p synthetic
           echo '{"version":4,"resources":[{"type":"terraform_data","name":"private_marker","mode":"managed","instances":[{"attributes":{"value":"PRIVATE"}}]}]}' > synthetic/current.tfstate
           echo '{"format_version":"1.0","values":{"root_module":{}}}' > synthetic/previous.json
-      - uses: ritz-p/planorama@54e6ba1f136938c52d880d85f11c0b1e019ba90f
+      - uses: ritz-p/planorama@a9e12c073e542b6fe1ced67f95a75331a51fc19a
+        id: source
+        with:
+          state: synthetic/current.tfstate
+          before-state: synthetic/previous.json
+          comparison-html: 'true'
+          format: mermaid
+          upload-artifact: 'false'
+      - name: Check source state comparison
+        env:
+          DIAGRAM: ${{ steps.source.outputs.diagram }}
+          MARKDOWN: ${{ steps.source.outputs.comparison }}
+          HTML: ${{ steps.source.outputs.comparison-html }}
+        run: |
+          grep -Fq 'flowchart LR' "$DIAGRAM"
+          grep -Fq 'Resources added' "$MARKDOWN"
+          grep -qi '<!doctype html>' "$HTML"
+          if grep -Eq 'private_marker|PRIVATE' "$DIAGRAM" "$MARKDOWN" "$HTML"; then exit 1; fi
+      - uses: ritz-p/planorama@a9e12c073e542b6fe1ced67f95a75331a51fc19a
         id: compare
         with:
+          binary-version: bundled
           state: synthetic/current.tfstate
           before-state: synthetic/previous.json
           comparison-html: 'true'
@@ -100,13 +158,14 @@ jobs:
     timeout-minutes: 5
     steps:
       - run: echo '{"version":4,"resources":[]}' > current.tfstate
-      - uses: ritz-p/planorama@54e6ba1f136938c52d880d85f11c0b1e019ba90f
+      - uses: ritz-p/planorama@a9e12c073e542b6fe1ced67f95a75331a51fc19a
         id: unsupported
         continue-on-error: true
         with:
           state: current.tfstate
           format: mermaid
-          binary-version: bundled
+          binary-version: v0.1.1
+          binary-sha256: c074950135b3d17ff316c69af580f9e9732e82e4b45f9a5fbc94d56b54f7f879
           upload-artifact: 'false'
       - run: test "${{ steps.unsupported.outcome }}" = failure
 
