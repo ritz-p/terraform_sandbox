@@ -30,7 +30,7 @@ jobs:
             ]
           }
           JSON
-      - uses: ritz-p/planorama@74f63685e12f74b6c1b1ea20870f2499d561b40e
+      - uses: ritz-p/planorama@090f526cabe2a5b70013c7a484e851dfb2d3e411
         id: review
         with:
           plan: synthetic/plan.json
@@ -54,7 +54,7 @@ jobs:
           assert.equal(finding.locations[0].physicalLocation.artifactLocation.uri, 'synthetic/plan.json');
           JS
           if grep -Fq private_marker "$DIAGRAM" "$RISK" "$SARIF"; then exit 1; fi
-      - uses: ritz-p/planorama@74f63685e12f74b6c1b1ea20870f2499d561b40e
+      - uses: ritz-p/planorama@090f526cabe2a5b70013c7a484e851dfb2d3e411
         id: binary
         with:
           plan: synthetic/plan.json
@@ -79,7 +79,7 @@ jobs:
           assert.equal(finding.locations[0].physicalLocation.artifactLocation.uri, 'synthetic/plan.json');
           JS
           if grep -Fq private_marker "$DIAGRAM" "$RISK" "$SARIF"; then exit 1; fi
-      - uses: ritz-p/planorama@74f63685e12f74b6c1b1ea20870f2499d561b40e
+      - uses: ritz-p/planorama@090f526cabe2a5b70013c7a484e851dfb2d3e411
         id: bundled
         with:
           plan: synthetic/plan.json
@@ -91,7 +91,7 @@ jobs:
         env:
           SVG: ${{ steps.bundled.outputs.diagram }}
         run: grep -q '<svg' "$SVG"
-      - uses: ritz-p/planorama@74f63685e12f74b6c1b1ea20870f2499d561b40e
+      - uses: ritz-p/planorama@090f526cabe2a5b70013c7a484e851dfb2d3e411
         id: mermaid
         with:
           plan: synthetic/plan.json
@@ -115,7 +115,7 @@ jobs:
           mkdir -p synthetic
           echo '{"version":4,"resources":[{"type":"terraform_data","name":"private_marker","mode":"managed","instances":[{"attributes":{"value":"PRIVATE"}}]}]}' > synthetic/current.tfstate
           echo '{"format_version":"1.0","values":{"root_module":{}}}' > synthetic/previous.json
-      - uses: ritz-p/planorama@74f63685e12f74b6c1b1ea20870f2499d561b40e
+      - uses: ritz-p/planorama@090f526cabe2a5b70013c7a484e851dfb2d3e411
         id: source
         with:
           state: synthetic/current.tfstate
@@ -133,7 +133,7 @@ jobs:
           grep -Fq 'Resources added' "$MARKDOWN"
           grep -qi '<!doctype html>' "$HTML"
           if grep -Eq 'private_marker|PRIVATE' "$DIAGRAM" "$MARKDOWN" "$HTML"; then exit 1; fi
-      - uses: ritz-p/planorama@74f63685e12f74b6c1b1ea20870f2499d561b40e
+      - uses: ritz-p/planorama@090f526cabe2a5b70013c7a484e851dfb2d3e411
         id: compare
         with:
           binary-version: bundled
@@ -158,7 +158,7 @@ jobs:
     timeout-minutes: 5
     steps:
       - run: echo '{"version":4,"resources":[]}' > current.tfstate
-      - uses: ritz-p/planorama@74f63685e12f74b6c1b1ea20870f2499d561b40e
+      - uses: ritz-p/planorama@090f526cabe2a5b70013c7a484e851dfb2d3e411
         id: unsupported
         continue-on-error: true
         with:
@@ -175,8 +175,8 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with:
           repository: ritz-p/planorama
-          ref: 7120fa8782db0f5931bcdbaa73ac5ea7d3d4ec29
+          ref: 74f63685e12f74b6c1b1ea20870f2499d561b40e
           persist-credentials: false
-      - uses: ritz-p/planorama@action-v1.0.0
+      - uses: ritz-p/planorama@action-v1.1.0
         with:
           plan: examples/plan.json
