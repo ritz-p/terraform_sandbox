@@ -1,0 +1,50 @@
+name: Planorama candidate examples
+on:
+  push:
+    branches: [verify/planorama-2298]
+    paths: [.github/workflows/planorama-marketplace-preview.yml]
+
+permissions:
+  contents: read
+
+jobs:
+  diagram:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          repository: ritz-p/planorama
+          ref: 74f63685e12f74b6c1b1ea20870f2499d561b40e
+          persist-credentials: false
+      - uses: ritz-p/planorama@74f63685e12f74b6c1b1ea20870f2499d561b40e
+        with:
+          plan: examples/plan.json
+
+  listing:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          repository: ritz-p/planorama
+          ref: 74f63685e12f74b6c1b1ea20870f2499d561b40e
+          persist-credentials: false
+      - name: Prepare synthetic inputs
+        run: |
+          cp examples/plan.json plan.json
+          echo '{"version":4,"resources":[]}' > previous.tfstate
+          echo '{"version":4,"resources":[{"type":"terraform_data","name":"private_marker","mode":"managed","instances":[{"attributes":{"value":"PRIVATE"}}]}]}' > current.tfstate
+      - uses: ritz-p/planorama@74f63685e12f74b6c1b1ea20870f2499d561b40e
+        with:
+          plan: plan.json
+          binary-version: bundled
+          format: html
+          anonymize: 'true'
+          artifact-name: planorama-review
+      - uses: ritz-p/planorama@74f63685e12f74b6c1b1ea20870f2499d561b40e
+        with:
+          state: current.tfstate
+          before-state: previous.tfstate
+          binary-version: bundled
+          comparison-html: 'true'
+          format: mermaid
+          artifact-name: state-review
