@@ -16,7 +16,7 @@ jobs:
           repository: ritz-p/planorama
           ref: 74f63685e12f74b6c1b1ea20870f2499d561b40e
           persist-credentials: false
-      - uses: ritz-p/planorama@action-v1.1.0
+      - uses: ritz-p/planorama@action-v1.1.1
         with:
           plan: examples/plan.json
 
@@ -33,14 +33,14 @@ jobs:
           cp examples/plan.json plan.json
           echo '{"version":4,"resources":[]}' > previous.tfstate
           echo '{"version":4,"resources":[{"type":"terraform_data","name":"private_marker","mode":"managed","instances":[{"attributes":{"value":"PRIVATE"}}]}]}' > current.tfstate
-      - uses: ritz-p/planorama@action-v1.1.0
+      - uses: ritz-p/planorama@action-v1.1.1
         with:
           plan: plan.json
           binary-version: bundled
           format: html
           anonymize: 'true'
           artifact-name: listing-plan
-      - uses: ritz-p/planorama@action-v1.1.0
+      - uses: ritz-p/planorama@action-v1.1.1
         with:
           state: current.tfstate
           before-state: previous.tfstate
@@ -83,7 +83,7 @@ jobs:
           echo '{"version":4,"resources":[]}' > previous.tfstate
           echo '{"version":4,"resources":[{"type":"terraform_data","name":"private_marker","mode":"managed","instances":[{"attributes":{"value":"PRIVATE"}}]}]}' > current.tfstate
           cp plan.json before.json
-      - uses: ritz-p/planorama@action-v1.1.0
+      - uses: ritz-p/planorama@action-v1.1.1
         with:
           state: current.tfstate
           before-state: previous.tfstate
@@ -91,7 +91,7 @@ jobs:
           format: mermaid
           anonymize: 'true'
           artifact-name: readme-state
-      - uses: ritz-p/planorama@action-v1.1.0
+      - uses: ritz-p/planorama@action-v1.1.1
         id: review
         with:
           plan: plan.json
