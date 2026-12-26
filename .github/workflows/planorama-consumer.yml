@@ -30,7 +30,7 @@ jobs:
             ]
           }
           JSON
-      - uses: ritz-p/planorama@feaa0f85c820e6c5a5b66b3981cad8d65216fcd2
+      - uses: ritz-p/planorama@54e6ba1f136938c52d880d85f11c0b1e019ba90f
         id: review
         with:
           plan: synthetic/plan.json
@@ -54,7 +54,7 @@ jobs:
           assert.equal(finding.locations[0].physicalLocation.artifactLocation.uri, 'synthetic/plan.json');
           JS
           if grep -Fq private_marker "$DIAGRAM" "$RISK" "$SARIF"; then exit 1; fi
-      - uses: ritz-p/planorama@feaa0f85c820e6c5a5b66b3981cad8d65216fcd2
+      - uses: ritz-p/planorama@54e6ba1f136938c52d880d85f11c0b1e019ba90f
         id: bundled
         with:
           plan: synthetic/plan.json
@@ -76,7 +76,7 @@ jobs:
           mkdir -p synthetic
           echo '{"version":4,"resources":[{"type":"terraform_data","name":"private_marker","mode":"managed","instances":[{"attributes":{"value":"PRIVATE"}}]}]}' > synthetic/current.tfstate
           echo '{"format_version":"1.0","values":{"root_module":{}}}' > synthetic/previous.json
-      - uses: ritz-p/planorama@feaa0f85c820e6c5a5b66b3981cad8d65216fcd2
+      - uses: ritz-p/planorama@54e6ba1f136938c52d880d85f11c0b1e019ba90f
         id: compare
         with:
           state: synthetic/current.tfstate
@@ -100,7 +100,7 @@ jobs:
     timeout-minutes: 5
     steps:
       - run: echo '{"version":4,"resources":[]}' > current.tfstate
-      - uses: ritz-p/planorama@feaa0f85c820e6c5a5b66b3981cad8d65216fcd2
+      - uses: ritz-p/planorama@54e6ba1f136938c52d880d85f11c0b1e019ba90f
         id: unsupported
         continue-on-error: true
         with:
